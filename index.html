@@ -18,7 +18,7 @@
 <script src="https://www.youtube.com/iframe_api"></script>
 <script>
 let songs=[];
-let idx=parseInt(localStorage.getItem('idx')||'0'), player, timer=null, remain=0, playing=true;
+let fadeTimer=null;let idx=parseInt(localStorage.getItem('idx')||'0'), player, timer=null, remain=0, playing=true;
 const list=document.getElementById('list');
 function buildList(){list.innerHTML='';songs.forEach((s,i)=>{const d=document.createElement('div');d.className='item';d.textContent=(i+1)+'. '+s.title;d.onclick=()=>load(i);list.appendChild(d);});}
 function upd(){document.getElementById('secVal').textContent=document.getElementById('sec').value+'秒';
@@ -32,14 +32,15 @@ function load(i,auto=true){idx=(i+songs.length)%songs.length;localStorage.setIte
  [...list.children].forEach((el,j)=>{el.className='item'+(j===idx?' cur':j<idx?' done':'');});
  if(list.children[idx])list.scrollTop=list.children[idx].offsetTop-list.clientHeight/2;
  const st=+document.getElementById('start').value;
- if(player&&player.loadVideoById){if(auto){player.loadVideoById({videoId:songs[idx].id,startSeconds:st});playing=true;document.getElementById('playBtn').textContent='⏸ 一時停止';}
+ if(player&&player.loadVideoById){if(auto){player.loadVideoById({videoId:songs[idx].id,startSeconds:st});if(player.setVolume)player.setVolume(100);playing=true;document.getElementById('playBtn').textContent='⏸ 一時停止';}
  else{player.cueVideoById({videoId:songs[idx].id,startSeconds:st});playing=false;document.getElementById('playBtn').textContent='▶ 再生';}}
  resetTimer();}
 function resetTimer(){clearInterval(timer);
  if(document.getElementById('full').checked){document.getElementById('remain').textContent='';return;}
  remain=+document.getElementById('sec').value;document.getElementById('remain').textContent='次まで '+remain+'秒';
- timer=setInterval(()=>{if(!playing)return;remain--;document.getElementById('remain').textContent='次まで '+remain+'秒';if(remain<=0)next();},1000);}
+ timer=setInterval(()=>{if(!playing)return;remain--;document.getElementById('remain').textContent='次まで '+remain+'秒';if(remain===2)fadeOut();if(remain<=0)next();},1000);}
 function fs(){const w=document.getElementById('wrap');if(document.fullscreenElement)document.exitFullscreen();else if(w.requestFullscreen)w.requestFullscreen();}
+function fadeOut(){if(!player||!player.setVolume)return;let v=100;clearInterval(fadeTimer);fadeTimer=setInterval(()=>{v-=10;if(v<=0){clearInterval(fadeTimer);}else player.setVolume(v);},200);}
 function next(){load(idx+1)} function prev(){load(idx-1)}
 function toggle(){const st=player&&player.getPlayerState?player.getPlayerState():-1;
  if(st===1){player.pauseVideo();playing=false;document.getElementById('playBtn').textContent='▶ 再生';}
