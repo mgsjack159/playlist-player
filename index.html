@@ -1,0 +1,48 @@
+<!DOCTYPE html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>2026オリジナル曲 試聴プレイヤー</title>
+<style>html,body{height:100%}body{font-family:sans-serif;background:#111;color:#eee;margin:0;padding:2px;box-sizing:border-box;display:flex;flex-direction:column;overflow:hidden}button{font-size:16px;padding:7px 14px;margin:4px;border-radius:8px;border:1px solid #555;background:#222;color:#eee}button:focus{background:#444;outline:2px solid #88f}#wrap{width:100%;height:44vh;overflow:hidden;background:#000;flex:none;position:relative}#wrap{display:flex;align-items:center;justify-content:center}#player{width:94%;height:94%}#title{font-size:16px;margin:4px 0 0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#chan{color:#aaa}input[type=range]{width:180px;vertical-align:middle}#list{flex:1;overflow:auto;margin-top:6px;min-height:200px}.item{padding:2px;border-bottom:1px solid #333;cursor:pointer}.item.cur{background:#333}.item.done{color:#777}@media(max-width:600px){#fsBtn{display:inline-block!important}#wrap{height:auto;aspect-ratio:16/9}button{font-size:14px;padding:6px 10px}input[type=range]{width:110px}#title{font-size:14px}}</style></head><body>
+<div id="wrap"><div id="player"></div></div>
+<div style="margin-top:0"></div><div id="title"></div><div id="chan"></div>
+<div id="plrow"><input id="pl" placeholder="YouTubeプレイリストURL" style="width:60%;font-size:16px;padding:7px"><button onclick="loadPl()">読み込む</button></div>
+<div>
+<button onclick="prev()">⏮ 前へ</button>
+<button onclick="toggle()" id="playBtn">⏸ 一時停止</button>
+<button onclick="next()">次へ ⏭</button><button id="fsBtn" onclick="fs()" style="display:none">⛶ 全画面</button>
+<span id="count"></span> <span id="remain"></span>
+</div>
+<div>試聴時間 <button onclick="adj('sec',-10)">-10</button><input type="range" id="sec" min="10" max="120" step="10" value="90" oninput="upd()"><button onclick="adj('sec',10)">+10</button> <span id="secVal"></span>
+<label><input type="checkbox" id="full" onchange="resetTimer()">最後まで</label></div>
+<div>開始位置 <button onclick="adj('start',-10)">-10</button><input type="range" id="start" min="0" max="120" step="10" value="0" oninput="upd()"><button onclick="adj('start',10)">+10</button> <span id="startVal"></span></div>
+<div id="list"></div>
+<script src="https://www.youtube.com/iframe_api"></script>
+<script>
+let songs=[];
+let idx=parseInt(localStorage.getItem('idx')||'0'), player, timer=null, remain=0, playing=true;
+const list=document.getElementById('list');
+function buildList(){list.innerHTML='';songs.forEach((s,i)=>{const d=document.createElement('div');d.className='item';d.textContent=(i+1)+'. '+s.title;d.onclick=()=>load(i);list.appendChild(d);});}
+function upd(){document.getElementById('secVal').textContent=document.getElementById('sec').value+'秒';
+ const st=+document.getElementById('start').value;document.getElementById('startVal').textContent=st?st+'秒':'頭から';}
+function adj(id,d){const e=document.getElementById(id);e.value=Math.max(+e.min,Math.min(+e.max,+e.value+d));upd();if(id==='sec')resetTimer();else if(player&&player.seekTo)player.seekTo(+e.value,true);}
+function onYouTubeIframeAPIReady(){player=new YT.Player('player',{playerVars:{autoplay:0,playsinline:1},events:{onReady:()=>{},onStateChange:e=>{if(e.data===YT.PlayerState.ENDED)next();if(e.data===1){playing=true;document.getElementById('playBtn').textContent='⏸ 一時停止';}if(e.data===2){playing=false;document.getElementById('playBtn').textContent='▶ 再生';}}}});}
+function load(i,auto=true){idx=(i+songs.length)%songs.length;localStorage.setItem('idx',idx);
+ document.getElementById('title').textContent=(idx+1)+'. '+songs[idx].title;
+ document.getElementById('chan').textContent=songs[idx].channel||'';
+ document.getElementById('count').textContent=(idx+1)+' / '+songs.length;
+ [...list.children].forEach((el,j)=>{el.className='item'+(j===idx?' cur':j<idx?' done':'');});
+ if(list.children[idx])list.scrollTop=list.children[idx].offsetTop-list.clientHeight/2;
+ const st=+document.getElementById('start').value;
+ if(player&&player.loadVideoById){if(auto){player.loadVideoById({videoId:songs[idx].id,startSeconds:st});playing=true;document.getElementById('playBtn').textContent='⏸ 一時停止';}
+ else{player.cueVideoById({videoId:songs[idx].id,startSeconds:st});playing=false;document.getElementById('playBtn').textContent='▶ 再生';}}
+ resetTimer();}
+function resetTimer(){clearInterval(timer);
+ if(document.getElementById('full').checked){document.getElementById('remain').textContent='';return;}
+ remain=+document.getElementById('sec').value;document.getElementById('remain').textContent='次まで '+remain+'秒';
+ timer=setInterval(()=>{if(!playing)return;remain--;document.getElementById('remain').textContent='次まで '+remain+'秒';if(remain<=0)next();},1000);}
+function fs(){const w=document.getElementById('wrap');if(document.fullscreenElement)document.exitFullscreen();else if(w.requestFullscreen)w.requestFullscreen();}
+function next(){load(idx+1)} function prev(){load(idx-1)}
+function toggle(){const st=player&&player.getPlayerState?player.getPlayerState():-1;
+ if(st===1){player.pauseVideo();playing=false;document.getElementById('playBtn').textContent='▶ 再生';}
+ else{player.playVideo();playing=true;document.getElementById('playBtn').textContent='⏸ 一時停止';resetTimer();}}
+function loadPl(){const u=document.getElementById('pl').value.trim();const m=u.match(/[?&]list=([\w-]+)/)||u.match(/^([\w-]{10,})$/);if(!m){alert('プレイリストURLを入れてね');return;}document.getElementById('title').textContent='読み込み中...';document.getElementById('plrow').style.display='none';player.cuePlaylist({listType:'playlist',list:m[1]});let tries=0;const iv=setInterval(async()=>{const ids=player.getPlaylist&&player.getPlaylist();if(ids&&ids.length){clearInterval(iv);songs=ids.map(id=>({id,title:id,channel:''}));idx=0;buildList();load(0);for(let i=0;i<songs.length;i++){try{const r=await fetch('https://noembed.com/embed?url=https://www.youtube.com/watch?v='+songs[i].id);const j=await r.json();if(j.title){songs[i].title=j.title;songs[i].channel=j.author_name||'';list.children[i].textContent=(i+1)+'. '+j.title;if(i===idx){document.getElementById('title').textContent=(idx+1)+'. '+j.title;document.getElementById('chan').textContent=songs[i].channel;}}}catch(e){}}}else if(++tries>30){clearInterval(iv);document.getElementById('title').textContent='読み込めなかった…';}},500);}
+upd();
+</script></body></html>
